@@ -52,3 +52,15 @@ In this repo on GitHub, go to **Settings → Pages**. Under "Build and deploymen
 - Your calendar data only goes from your sheet to devices that have the access key.
 - The Script URL, key and a cached copy of your items are stored only on each device.
 - Weather uses your approximate location (rounded to about 1 km) with the free Open-Meteo service.
+
+## Troubleshooting
+
+If the dashboard says **"the script didn't answer"**, open the Script URL in Safari as a regular page:
+
+| What you see | Fix |
+|---|---|
+| `{"ok":false,"error":"Wrong access key"}` | The script works. Re-paste the URL in ⚙️. |
+| A Google sign-in page or "You need access" | **Deploy → Manage deployments → ✏️**: set *Who has access* to **Anyone** (not "Anyone with Google account"), *Version* to **New version**, then **Deploy**. |
+| "Script function not found: doGet" | Save the code, then redeploy with **New version** (as above). |
+| "Authorization is required" | Run **createAccessKey** in the editor and approve the prompt. |
+| "Page not found" | Copy the Web app URL again from **Deploy → Manage deployments**. |

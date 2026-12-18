@@ -24,20 +24,32 @@ function dayLabel(s, today) {
 function shortDate(s) { return parseYmd(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
 
 /* ---------- Talking to the Apps Script ---------- */
+const REACH_HINT = "the script didn't answer. Open the Script URL in Safari to see why (see the README).";
+
 async function api(method, payload) {
   const { url, key } = store.settings;
   if (url === 'demo') return demoApi(method, payload);
-  let res;
-  if (method === 'GET') {
-    const q = new URLSearchParams({ key, ...payload });
-    res = await fetch(`${url}?${q}`);
-  } else {
-    // text/plain avoids a CORS preflight, which Apps Script can't answer.
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key, ...payload }) });
+  if (!/^https:\/\/script\.google\.com\/.*\/exec$/.test(url)) {
+    throw new Error('the Script URL should start with https://script.google.com/ and end with /exec.');
   }
-  const data = await res.json();
+  let res;
+  try {
+    res = await request(url, key, method, payload);
+  } catch {
+    throw new Error(REACH_HINT);
+  }
+  let data;
+  try { data = await res.json(); } catch { throw new Error(REACH_HINT); }
   if (!data.ok) throw new Error(data.error || 'Something went wrong');
   return data;
+}
+
+function request(url, key, method, payload) {
+  if (method === 'GET') {
+    return fetch(`${url}?${new URLSearchParams({ key, ...payload })}`);
+  }
+  // text/plain avoids a CORS preflight, which Apps Script can't answer.
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key, ...payload }) });
 }
 
 /* ---------- Rendering ---------- */
