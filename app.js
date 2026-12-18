@@ -111,6 +111,7 @@ function render() {
     up.append(box);
   }
   if (!byDay.size) up.innerHTML = '<p class="empty">Nothing in the next two weeks.</p>';
+  renderTodos(today);
 }
 
 function setStatus(msg, isError = false) {
@@ -131,7 +132,8 @@ async function load() {
     const today = ymd(new Date());
     const data = await api('GET', { from: addDays(today, -1), to: addDays(today, 60) });
     items = data.items;
-    store.cache = { items, at: Date.now() };
+    todos = data.todos || [];
+    store.cache = { items, todos, at: Date.now() };
     render();
     setStatus(`Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
   } catch (err) {
@@ -193,14 +195,16 @@ function openSettings() {
   f.key.value = s.key || '';
   f.name.value = s.name || '';
   f.weather.checked = !!s.weather;
+  f.me.value = s.me || '';
   $('settings-dialog').showModal();
 }
 
 function saveSettings(e) {
   e.preventDefault();
   const f = $('settings-form');
-  store.settings = { url: f.url.value.trim(), key: f.key.value.trim(), name: f.name.value.trim(), weather: f.weather.checked };
+  store.settings = { ...store.settings, url: f.url.value.trim(), key: f.key.value.trim(), name: f.name.value.trim(), weather: f.weather.checked, me: f.me.value };
   $('settings-dialog').close();
+  render();
   load();
   loadWeather();
 }
@@ -250,10 +254,153 @@ async function loadWeather() {
   }
 }
 
+/* ---------- To-dos ---------- */
+let todos = [];
+let editingTodo = null;
+
+function dueInfo(due, today) {
+  if (!due) return null;
+  if (due < today) return { text: `Overdue · ${shortDate(due)}`, cls: 'overdue' };
+  if (due === today) return { text: 'Today', cls: 'due-today' };
+  if (due === addDays(today, 1)) return { text: 'Tomorrow', cls: '' };
+  const d = parseYmd(due);
+  const within = (d - parseYmd(today)) / DAY_MS < 7;
+  return { text: d.toLocaleDateString(undefined, within ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' }), cls: '' };
+}
+
+function visibleTodos() {
+  const { me, todoFilter } = store.settings;
+  let list = todos;
+  if (me && todoFilter !== 'all') list = list.filter((t) => !t.who || t.who === me || t.who === 'Both');
+  const rank = (t) => (t.done ? 2 : t.due ? 0 : 1);
+  return [...list].sort((a, b) => rank(a) - rank(b) || (a.due || '').localeCompare(b.due || '') || a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+
+function renderTodos(today) {
+  const s = store.settings;
+  const seg = $('todo-filter');
+  seg.hidden = !s.me;
+  seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', (s.todoFilter || 'mine') === b.dataset.filter));
+
+  const list = $('todo-list');
+  const shown = visibleTodos();
+  list.replaceChildren(...shown.map((t) => todoLi(t, today)));
+  if (!shown.length) list.innerHTML = '<p class="empty">Nothing to do. Nice.</p>';
+}
+
+function todoLi(t, today) {
+  const li = document.createElement('li');
+  if (t.done) li.className = 'done';
+  const tick = document.createElement('button');
+  tick.className = 'tick';
+  tick.setAttribute('aria-label', t.done ? `Mark "${t.task}" not done` : `Mark "${t.task}" done`);
+  if (t.done) tick.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.1 8.4 18.7 7z"/></svg>';
+  tick.addEventListener('click', () => toggleTodo(t));
+
+  const body = document.createElement('button');
+  body.className = 'body';
+  const task = document.createElement('div');
+  task.className = 'task';
+  task.textContent = t.task;
+  body.append(task);
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const due = !t.done && dueInfo(t.due, today);
+  const bits = [];
+  if (due) bits.push([due.text, due.cls]);
+  if (t.repeat) bits.push([`↻ ${t.repeat}`, '']);
+  if (t.who) bits.push([t.who, '']);
+  if (t.notes) bits.push([t.notes, '']);
+  for (const [text, cls] of bits) {
+    const span = document.createElement('span');
+    span.textContent = text;
+    if (cls) span.className = cls;
+    meta.append(span);
+  }
+  if (bits.length) body.append(meta);
+  body.addEventListener('click', () => openTodo(t));
+  li.append(tick, body);
+  return li;
+}
+
+async function toggleTodo(t) {
+  const done = !t.done;
+  t.done = done; // show it straight away
+  render();
+  setStatus('Saving…');
+  try {
+    await api('POST', { action: 'todoToggle', id: t.id, original: t.task, done });
+    await load(); // picks up the next one for repeating to-dos
+  } catch (err) {
+    t.done = !done;
+    render();
+    setStatus(`Couldn't save: ${err.message}`, true);
+  }
+}
+
+function openTodo(t) {
+  editingTodo = t || null;
+  const f = $('todo-form');
+  $('todo-dialog-title').textContent = t ? 'Edit to-do' : 'New to-do';
+  f.task.value = t ? t.task : '';
+  f.due.value = t ? t.due : '';
+  f.repeat.value = t ? t.repeat : '';
+  f.who.value = t ? t.who : (store.settings.me || '');
+  f.notes.value = t ? t.notes : '';
+  $('todo-delete-btn').hidden = !t;
+  $('todo-dialog').showModal();
+  if (!t) f.task.focus();
+}
+
+async function saveTodo(e) {
+  e.preventDefault();
+  const f = $('todo-form');
+  const payload = { task: f.task.value.trim(), due: f.due.value, repeat: f.repeat.value, who: f.who.value, notes: f.notes.value.trim() };
+  if (!payload.task) return;
+  await mutateTodo(editingTodo
+    ? { action: 'todoUpdate', id: editingTodo.id, original: editingTodo.task, ...payload }
+    : { action: 'todoAdd', ...payload });
+}
+
+async function deleteTodo() {
+  if (!editingTodo || !confirm(`Delete "${editingTodo.task}"?`)) return;
+  await mutateTodo({ action: 'todoDelete', id: editingTodo.id, original: editingTodo.task });
+}
+
+async function mutateTodo(payload) {
+  const buttons = $('todo-form').querySelectorAll('button');
+  buttons.forEach((b) => (b.disabled = true));
+  setStatus('Saving…');
+  try {
+    await api('POST', payload);
+    $('todo-dialog').close();
+    await load();
+  } catch (err) {
+    setStatus(`Couldn't save: ${err.message}`, true);
+    alert(`Couldn't save: ${err.message}`);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
 /* ---------- Demo mode: type "demo" as the Script URL to try it without a sheet ---------- */
 let demoItems = null;
+let demoTodos = null;
 function demoApi(method, p) {
   const t = ymd(new Date());
+  demoTodos ??= [
+    { id: 'todo:2', task: 'Renew passports', due: addDays(t, -2), done: false, who: 'Both', repeat: '', notes: '', completed: '' },
+    { id: 'todo:3', task: 'Water plants', due: t, done: false, who: 'Laurie', repeat: 'Weekly', notes: '', completed: '' },
+    { id: 'todo:4', task: 'Book Taos dinner', due: addDays(t, 2), done: false, who: 'Alberto', repeat: '', notes: 'Somewhere with a view', completed: '' },
+    { id: 'todo:5', task: 'Call the plumber', due: '', done: false, who: '', repeat: '', notes: '', completed: '' },
+  ];
+  if (p && p.action && p.action.startsWith('todo')) {
+    if (p.action === 'todoAdd') demoTodos.push({ id: 'todo:' + (demoTodos.length + 10), task: p.task, due: p.due, done: false, who: p.who, repeat: p.repeat, notes: p.notes, completed: '' });
+    if (p.action === 'todoUpdate') Object.assign(demoTodos.find((x) => x.id === p.id), { task: p.task, due: p.due, who: p.who, repeat: p.repeat, notes: p.notes });
+    if (p.action === 'todoDelete') demoTodos = demoTodos.filter((x) => x.id !== p.id);
+    if (p.action === 'todoToggle') Object.assign(demoTodos.find((x) => x.id === p.id), { done: p.done, completed: p.done ? t : '' });
+    return Promise.resolve({ ok: true });
+  }
   demoItems ??= [
     { id: 'd1', date: t, item: 'Dentist 3:30pm', notes: 'Bring insurance card' },
     { id: 'd2', date: t, item: 'Call Mom', notes: '' },
@@ -266,7 +413,7 @@ function demoApi(method, p) {
     if (p.action === 'update') Object.assign(demoItems.find((i) => i.id === p.id), { date: p.date, item: p.item, notes: p.notes });
     if (p.action === 'delete') demoItems = demoItems.filter((i) => i.id !== p.id);
   }
-  return Promise.resolve({ ok: true, items: [...demoItems].sort((a, b) => a.date.localeCompare(b.date)) });
+  return Promise.resolve({ ok: true, items: [...demoItems].sort((a, b) => a.date.localeCompare(b.date)), todos: demoTodos.map((x) => ({ ...x })) });
 }
 
 /* ---------- Wire up ---------- */
@@ -275,11 +422,21 @@ $('settings-btn').addEventListener('click', openSettings);
 $('item-form').addEventListener('submit', saveItem);
 $('delete-btn').addEventListener('click', deleteItem);
 $('settings-form').addEventListener('submit', saveSettings);
+$('todo-add-btn').addEventListener('click', () => openTodo(null));
+$('todo-form').addEventListener('submit', saveTodo);
+$('todo-delete-btn').addEventListener('click', deleteTodo);
+$('todo-filter').addEventListener('click', (e) => {
+  const f = e.target.dataset && e.target.dataset.filter;
+  if (!f) return;
+  store.settings = { ...store.settings, todoFilter: f };
+  render();
+});
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
 // Show the last saved copy instantly, then refresh.
 const cached = store.cache;
-if (cached) { items = cached.items; render(); } else { render(); }
+if (cached) { items = cached.items; todos = cached.todos || []; }
+render();
 load();
 loadWeather();
 

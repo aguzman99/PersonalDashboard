@@ -29,6 +29,12 @@ function createAccessKey() {
   return key;
 }
 
+/** Creates the "To Do" tab with checkboxes and dropdowns. Safe to run again. */
+function setupTodoTab() {
+  todoSheet_();
+  Logger.log('The "' + TODO_SHEET + '" tab is ready.');
+}
+
 /** Revokes every access key. Run createAccessKey() again afterwards. */
 function revokeAllKeys() {
   PropertiesService.getScriptProperties().deleteProperty('ACCESS_KEYS');
@@ -46,7 +52,7 @@ function doGet(e) {
     var today = todayString_(tz);
     var from = p.from || addDays_(today, -1);
     var to = p.to || addDays_(today, 60);
-    return { ok: true, today: today, timezone: tz, items: listItems_(from, to, tz) };
+    return { ok: true, today: today, timezone: tz, items: listItems_(from, to, tz), todos: listTodos_(today, tz) };
   });
 }
 
@@ -62,6 +68,10 @@ function doPost(e) {
         case 'add': return { ok: true, item: addItem_(body, tz) };
         case 'update': return { ok: true, item: updateItem_(body, tz) };
         case 'delete': deleteItem_(body); return { ok: true };
+        case 'todoAdd': return { ok: true, todo: addTodo_(body, tz) };
+        case 'todoUpdate': return { ok: true, todo: updateTodo_(body, tz) };
+        case 'todoToggle': toggleTodo_(body, tz); return { ok: true };
+        case 'todoDelete': deleteTodo_(body); return { ok: true };
         default: throw new Error('Unknown action');
       }
     } finally {
@@ -289,4 +299,189 @@ function handle_(fn) {
   var result;
   try { result = fn(); } catch (err) { result = { ok: false, error: String(err && err.message || err) }; }
   return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- To-dos ("To Do" tab) ---------- */
+
+var TODO_SHEET = 'To Do';
+var TODO_HEADERS = ['Task', 'Due', 'Done', 'Who', 'Repeat', 'Notes', 'Completed'];
+var PEOPLE = ['Alberto', 'Laurie', 'Both'];
+var REPEATS = ['Daily', 'Weekly', 'Every 2 weeks', 'Monthly', 'Yearly'];
+var T = { task: 0, due: 1, done: 2, who: 3, repeat: 4, notes: 5, completed: 6 };
+
+/** The To Do tab, created with headers, checkboxes and dropdowns if it doesn't exist. */
+function todoSheet_() {
+  var ss = SpreadsheetApp.getActive();
+  var sheet = ss.getSheetByName(TODO_SHEET);
+  if (sheet) return sheet;
+  sheet = ss.insertSheet(TODO_SHEET);
+  sheet.getRange(1, 1, 1, TODO_HEADERS.length).setValues([TODO_HEADERS]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  var rows = sheet.getMaxRows() - 1;
+  sheet.getRange(2, T.done + 1, rows, 1).insertCheckboxes();
+  sheet.getRange(2, T.who + 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(PEOPLE, true).setAllowInvalid(true).build());
+  sheet.getRange(2, T.repeat + 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(REPEATS, true).setAllowInvalid(true).build());
+  sheet.getRange(2, T.due + 1, rows, 1).setNumberFormat('m/d/yyyy');
+  sheet.getRange(2, T.completed + 1, rows, 1).setNumberFormat('m/d/yyyy');
+  sheet.setColumnWidth(T.task + 1, 280);
+  sheet.setColumnWidth(T.notes + 1, 220);
+  return sheet;
+}
+
+/** Open to-dos, plus ones finished today (shown crossed out until tomorrow). */
+function listTodos_(today, tz) {
+  var sheet = SpreadsheetApp.getActive().getSheetByName(TODO_SHEET);
+  if (!sheet) return [];
+  var values = sheet.getDataRange().getValues();
+  var todos = [];
+  for (var r = 1; r < values.length; r++) {
+    var t = todoFromRow_(values[r], r + 1, tz);
+    if (!t.task) continue;
+    if (t.done && t.completed !== today) continue;
+    todos.push(t);
+  }
+  return todos;
+}
+
+function todoFromRow_(row, rowNum, tz) {
+  return {
+    id: 'todo:' + rowNum,
+    task: String(row[T.task] || '').trim(),
+    due: toDateString_(row[T.due], tz),
+    done: row[T.done] === true || String(row[T.done]).toUpperCase() === 'TRUE',
+    who: String(row[T.who] || '').trim(),
+    repeat: String(row[T.repeat] || '').trim(),
+    notes: String(row[T.notes] || '').trim(),
+    completed: toDateString_(row[T.completed], tz)
+  };
+}
+
+function addTodo_(body, tz) {
+  var sheet = todoSheet_();
+  var row = firstEmptyTodoRow_(sheet);
+  writeTodo_(sheet, row, body, tz);
+  sheet.getRange(row, T.done + 1).setValue(false);
+  return todoFromRow_(sheet.getRange(row, 1, 1, TODO_HEADERS.length).getValues()[0], row, tz);
+}
+
+function updateTodo_(body, tz) {
+  var f = findTodo_(body);
+  writeTodo_(f.sheet, f.row, body, tz);
+  return todoFromRow_(f.sheet.getRange(f.row, 1, 1, TODO_HEADERS.length).getValues()[0], f.row, tz);
+}
+
+function toggleTodo_(body, tz) {
+  var f = findTodo_(body);
+  f.sheet.getRange(f.row, T.done + 1).setValue(!!body.done);
+  todoDoneChanged_(f.sheet, f.row, !!body.done, tz);
+}
+
+function deleteTodo_(body) {
+  var f = findTodo_(body);
+  f.sheet.deleteRow(f.row);
+}
+
+function writeTodo_(sheet, row, body, tz) {
+  var task = requireText_(body.task);
+  var due = body.due ? Utilities.parseDate(validDate_(body.due), tz, 'yyyy-MM-dd') : '';
+  var repeat = REPEATS.indexOf(body.repeat) >= 0 ? body.repeat : '';
+  if (repeat && !due) due = Utilities.parseDate(todayString_(tz), tz, 'yyyy-MM-dd');
+  sheet.getRange(row, T.task + 1).setValue(task);
+  sheet.getRange(row, T.due + 1).setValue(due);
+  sheet.getRange(row, T.who + 1).setValue(PEOPLE.indexOf(body.who) >= 0 ? body.who : '');
+  sheet.getRange(row, T.repeat + 1).setValue(repeat);
+  sheet.getRange(row, T.notes + 1).setValue(body.notes || '');
+}
+
+function findTodo_(body) {
+  var parts = String(body.id || '').split(':');
+  var row = Number(parts[1]);
+  var sheet = SpreadsheetApp.getActive().getSheetByName(TODO_SHEET);
+  if (parts[0] !== 'todo' || !sheet || !(row > 1) || row > sheet.getMaxRows()) throw new Error('To-do not found');
+  var current = String(sheet.getRange(row, T.task + 1).getValue() || '').trim();
+  if (current !== String(body.original || '').trim()) {
+    throw new Error('This to-do changed in the sheet. Refresh and try again.');
+  }
+  return { sheet: sheet, row: row };
+}
+
+/** First row with no task (rows below may already have checkboxes). */
+function firstEmptyTodoRow_(sheet) {
+  var values = sheet.getRange(1, T.task + 1, sheet.getMaxRows(), 1).getValues();
+  for (var r = values.length - 1; r >= 1; r--) {
+    if (String(values[r][0]).trim()) {
+      if (r + 2 > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+      return r + 2;
+    }
+  }
+  return 2;
+}
+
+/**
+ * Runs whenever a to-do is checked or unchecked (from the dashboard or in the sheet).
+ * Checking stamps the Completed date and, for repeating to-dos, adds the next one.
+ * Unchecking clears the date and removes that next one again.
+ */
+function todoDoneChanged_(sheet, row, done, tz) {
+  var today = todayString_(tz);
+  var t = todoFromRow_(sheet.getRange(row, 1, 1, TODO_HEADERS.length).getValues()[0], row, tz);
+  var completedCell = sheet.getRange(row, T.completed + 1);
+  if (done) {
+    if (t.completed) return; // already handled
+    completedCell.setValue(Utilities.parseDate(today, tz, 'yyyy-MM-dd'));
+    if (t.repeat) {
+      var next = firstEmptyTodoRow_(sheet);
+      var nextDue = nextDue_(t.due || today, t.repeat, today);
+      writeTodo_(sheet, next, { task: t.task, due: nextDue, who: t.who, repeat: t.repeat, notes: t.notes }, tz);
+      sheet.getRange(next, T.done + 1).setValue(false);
+    }
+  } else {
+    completedCell.setValue('');
+    if (t.repeat && t.completed) {
+      var expected = nextDue_(t.due || t.completed, t.repeat, t.completed);
+      var values = sheet.getDataRange().getValues();
+      for (var r = values.length - 1; r > row - 1; r--) {
+        var o = todoFromRow_(values[r], r + 1, tz);
+        if (!o.done && o.task === t.task && o.repeat === t.repeat && o.due === expected) {
+          sheet.deleteRow(r + 1);
+          break;
+        }
+      }
+    }
+  }
+}
+
+/** Next due date after `from` that is later than `today`. */
+function nextDue_(from, repeat, today) {
+  var d = from;
+  do { d = stepDate_(d, repeat); } while (d <= today);
+  return d;
+}
+
+function stepDate_(dateStr, repeat) {
+  var p = dateStr.split('-').map(Number);
+  var y = p[0], m = p[1], day = p[2];
+  if (repeat === 'Daily') return addDays_(dateStr, 1);
+  if (repeat === 'Weekly') return addDays_(dateStr, 7);
+  if (repeat === 'Every 2 weeks') return addDays_(dateStr, 14);
+  if (repeat === 'Monthly') { m += 1; if (m > 12) { m = 1; y += 1; } }
+  else if (repeat === 'Yearly') { y += 1; }
+  else return addDays_(dateStr, 1);
+  var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate(); // e.g. Jan 31 → Feb 28
+  return y + '-' + pad_(m) + '-' + pad_(Math.min(day, lastDay));
+}
+
+/** Simple trigger: ticking a Done box directly in the sheet behaves like ticking it on the dashboard. */
+function onEdit(e) {
+  try {
+    var range = e && e.range;
+    if (!range || range.getSheet().getName() !== TODO_SHEET) return;
+    if (range.getColumn() !== T.done + 1 || range.getNumRows() !== 1 || range.getRow() < 2) return;
+    var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+    todoDoneChanged_(range.getSheet(), range.getRow(), range.getValue() === true, tz);
+  } catch (err) {
+    // Never block normal editing of the sheet.
+  }
 }

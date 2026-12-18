@@ -17,6 +17,14 @@ Use one tab per year, named `2026`, `2027` and so on. Within the top 10 rows the
 - New rows copy the Day of Week formula from the row next to them.
 - When you add an item for a year with no tab, the script copies the latest year tab, keeping its layout, and clears that copy's events.
 
+### To-dos
+To-dos live in their own **To Do** tab, with columns Task, Due, Done, Who, Repeat, Notes and Completed. The tab is created automatically the first time you add a to-do from the dashboard, or you can run **setupTodoTab** in the script editor to create it up front, with checkboxes and dropdowns.
+
+- **Due** is optional. Overdue to-dos show in red.
+- Ticking **Done**, on the dashboard or in the sheet itself, fills in **Completed**. Finished to-dos stay on the dashboard, crossed out, until the next day. They stay in the sheet as a history.
+- **Repeat** (Daily, Weekly, Every 2 weeks, Monthly, Yearly): ticking one off adds a new row with the next due date. Unticking it removes that row again.
+- **Who** (Alberto, Laurie, Both): set "I am" in ⚙️ to get a **Mine / All** switch. "Mine" shows your own to-dos, plus ones marked Both or left blank.
+
 ### 2. Add the script to your sheet
 1. Open the sheet → **Extensions → Apps Script**.
 2. Delete whatever is in `Code.gs`, paste in the contents of `apps-script/Code.gs`, then click **Save** (💾).

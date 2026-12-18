@@ -102,7 +102,7 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
 dialog form { padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px); display: grid; gap: 12px; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
 label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
-input:not([type=checkbox]), textarea {
+input:not([type=checkbox]), textarea, select {
   font: inherit; font-size: 16px; /* 16px stops iPhone zooming in */
   color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 10px; padding: 10px 12px; width: 100%;
@@ -116,3 +116,30 @@ input[type=date] { min-height: 44px; -webkit-appearance: none; }
 .btn.ghost { background: transparent; color: var(--muted); }
 .btn.danger { background: transparent; color: var(--danger); padding-left: 0; }
 .btn:disabled { opacity: .5; }
+
+/* To-dos */
+.head-actions { display: flex; gap: 8px; align-items: center; }
+.small-add { font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); background: none; border: none; padding: 4px 0 4px 6px; }
+.seg { display: flex; background: var(--bg); border-radius: 8px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; border: none; background: none; color: var(--muted); padding: 3px 10px; border-radius: 6px; }
+.seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.todos { list-style: none; margin: 0; padding: 0; }
+.todos li { display: flex; align-items: flex-start; gap: 12px; border-top: 1px solid var(--line); }
+.todos li:first-child { border-top: none; }
+.todos .tick {
+  flex: none; width: 24px; height: 24px; margin: 10px 0; border-radius: 50%;
+  border: 2px solid var(--muted); background: none; display: grid; place-items: center; padding: 0; color: var(--accent-text);
+}
+.todos .done .tick { background: var(--accent); border-color: var(--accent); }
+.todos .body { all: unset; flex: 1; padding: 10px 0; cursor: pointer; min-width: 0; }
+.todos .task { font-weight: 550; overflow-wrap: anywhere; }
+.todos .done .task { text-decoration: line-through; color: var(--muted); font-weight: 400; }
+.todos .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.todos .meta .overdue { color: var(--danger); font-weight: 600; }
+.todos .meta .due-today { color: var(--accent); font-weight: 600; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+select {
+  -webkit-appearance: none; appearance: none; min-height: 44px; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b6f76' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}

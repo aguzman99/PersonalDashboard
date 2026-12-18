@@ -37,6 +37,20 @@
       <ul class="items" id="today-list"></ul>
     </section>
 
+    <section class="card todo-card">
+      <div class="card-head">
+        <h2>To do</h2>
+        <div class="head-actions">
+          <div class="seg" id="todo-filter" hidden>
+            <button type="button" data-filter="mine">Mine</button>
+            <button type="button" data-filter="all">All</button>
+          </div>
+          <button type="button" class="small-add" id="todo-add-btn" aria-label="Add to-do">+ Add</button>
+        </div>
+      </div>
+      <ul class="todos" id="todo-list"></ul>
+    </section>
+
     <section class="upcoming">
       <div class="card-head">
         <h2>Next 14 days</h2>
@@ -67,6 +81,42 @@
     </form>
   </dialog>
 
+  <!-- To-do sheet -->
+  <dialog id="todo-dialog" class="sheet">
+    <form id="todo-form" method="dialog">
+      <h2 id="todo-dialog-title">New to-do</h2>
+      <label>Task<input type="text" name="task" required autocomplete="off" placeholder="e.g. Renew passports"></label>
+      <div class="row2">
+        <label>Due (optional)<input type="date" name="due"></label>
+        <label>Repeat
+          <select name="repeat">
+            <option value="">Never</option>
+            <option>Daily</option>
+            <option>Weekly</option>
+            <option>Every 2 weeks</option>
+            <option>Monthly</option>
+            <option>Yearly</option>
+          </select>
+        </label>
+      </div>
+      <label>Who
+        <select name="who">
+          <option value="">Anyone</option>
+          <option>Alberto</option>
+          <option>Laurie</option>
+          <option>Both</option>
+        </select>
+      </label>
+      <label>Notes<textarea name="notes" rows="2" placeholder="Optional"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn danger" id="todo-delete-btn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Settings sheet -->
   <dialog id="settings-dialog" class="sheet">
     <form id="settings-form" method="dialog">
@@ -74,6 +124,13 @@
       <label>Script URL<input type="text" inputmode="url" autocapitalize="off" name="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
       <label>Access key<input type="password" name="key" required autocomplete="off"></label>
       <label>Your name (for the greeting)<input type="text" name="name" autocomplete="off"></label>
+      <label>I am (for the "Mine" to-do filter)
+        <select name="me">
+          <option value="">Not set</option>
+          <option>Alberto</option>
+          <option>Laurie</option>
+        </select>
+      </label>
       <label class="check"><input type="checkbox" name="weather"> Show weather (uses your location)</label>
       <p class="hint">These stay on this device only.</p>
       <div class="actions">
