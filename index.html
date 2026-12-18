@@ -51,24 +51,22 @@
       <ul class="todos" id="todo-list"></ul>
     </section>
 
-    <section>
-      <div class="section-head">
-        <h2>Coming up</h2>
-        <span class="aside">next two weeks</span>
+    <section class="plan">
+      <div class="coming">
+        <div class="section-head">
+          <h2>Coming up</h2>
+        </div>
+        <div class="agenda" id="upcoming-list"></div>
       </div>
-      <div class="agenda" id="upcoming-list"></div>
-    </section>
-
-    <section>
-      <div class="section-head">
-        <h2 id="month-title"></h2>
-        <div class="head-actions">
+      <div class="mini">
+        <div class="mini-head">
           <button type="button" class="nav" id="month-prev" aria-label="Previous month">&lsaquo;</button>
+          <span id="month-title"></span>
           <button type="button" class="nav" id="month-next" aria-label="Next month">&rsaquo;</button>
         </div>
+        <table class="month" id="month-table" aria-label="Month calendar"></table>
       </div>
-      <table class="month" id="month-table" aria-label="Month calendar"></table>
-      <div class="month-day" id="month-day"></div>
+      <div class="month-day" id="month-day" hidden></div>
     </section>
 
     <p class="status" id="status" role="status"></p>

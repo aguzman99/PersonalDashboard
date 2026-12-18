@@ -95,7 +95,7 @@ function render() {
     row.className = 'agenda-row' + (d.getDay() % 6 === 0 ? ' weekend' : '');
     const label = document.createElement('div');
     label.className = 'agenda-date';
-    const wd = date === addDays(today, 1) ? 'Tmrw' : d.toLocaleDateString(undefined, { weekday: 'short' });
+    const wd = d.toLocaleDateString(undefined, { weekday: 'short' });
     label.innerHTML = `<span class="num">${d.getDate()}</span><span class="wd">${wd}</span>`;
     const ul = document.createElement('ul');
     ul.className = 'items';
@@ -148,10 +148,10 @@ async function fetchMonth(ym) {
 
 function renderMonth(today) {
   const [y, m] = monthCursor.split('-').map(Number);
-  $('month-title').textContent = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const isThisYear = String(y) === today.slice(0, 4);
+  $('month-title').textContent = new Date(y, m - 1, 1).toLocaleDateString(undefined, isThisYear ? { month: 'long' } : { month: 'short', year: 'numeric' });
   const monthItems = itemsForMonth(monthCursor) || (store.settings.url === 'demo' ? items : []);
   const byDay = groupByDay(monthItems);
-  if (!selectedDay || selectedDay.slice(0, 7) !== monthCursor) selectedDay = monthCursor === today.slice(0, 7) ? today : `${monthCursor}-01`;
 
   const table = $('month-table');
   const names = [...Array(7)].map((_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
@@ -176,6 +176,8 @@ function renderMonth(today) {
 
   // The selected day's events, under the grid.
   const box = $('month-day');
+  box.hidden = !selectedDay;
+  if (!selectedDay) return;
   const dayItems = byDay.get(selectedDay) || [];
   const head = document.createElement('div');
   head.className = 'section-head';
@@ -187,7 +189,15 @@ function renderMonth(today) {
   add.textContent = '+ Event';
   const day = selectedDay;
   add.addEventListener('click', () => openItem(null, day));
-  head.append(h3, add);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'close';
+  close.textContent = 'Close';
+  close.addEventListener('click', () => { selectedDay = null; renderMonth(ymd(new Date())); });
+  const actions = document.createElement('div');
+  actions.className = 'head-actions';
+  actions.append(add, close);
+  head.append(h3, actions);
   const ul = document.createElement('ul');
   ul.className = 'items';
   ul.append(...dayItems.map(itemLi));
@@ -516,7 +526,7 @@ $('month-table').addEventListener('click', (e) => {
   if (!b) return;
   const date = b.dataset.date;
   if (date.slice(0, 7) !== monthCursor) { monthCursor = date.slice(0, 7); fetchMonth(monthCursor); }
-  selectedDay = date;
+  selectedDay = selectedDay === date ? null : date;
   renderMonth(ymd(new Date()));
 });
 $('item-form').addEventListener('submit', saveItem);
