@@ -26,10 +26,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dow { margin: 0; font-size: 14px; letter-spacing: .02em; color: var(--accent); font-weight: 700; }
 h1 { margin: 0; font: 600 34px/1.1 var(--serif); letter-spacing: -0.01em; }
 .weather { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
-.icon-btn { background: none; border: none; color: var(--muted); padding: 6px; margin: -2px -6px 0 0; }
 
 /* ---------- Sections ---------- */
 section { padding: 22px 0 6px; }
+/* Extra room under the date so the first row clears the floating status pill some phones show top-right. */
+.masthead + main > section:first-child { padding-top: 44px; }
 section + section { border-top: 1px solid var(--line); }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 h2 { margin: 0; font: 600 21px/1.2 var(--serif); color: var(--accent2); }
@@ -119,7 +120,8 @@ dialog h2 { color: var(--text); }
   .agenda .items .notes { display: none; }
 }
 
-.status { color: var(--muted); font-size: 12px; text-align: center; margin-top: 26px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); }
+.status { color: var(--muted); font-size: 12px; margin: 0; }
 .status.error { color: var(--danger); }
 
 /* ---------- Bottom sheets ---------- */

@@ -222,7 +222,7 @@ function setStatus(msg, isError = false) {
 async function load() {
   const s = store.settings;
   if (!s.url || !s.key) {
-    setStatus('Tap the gear to connect your Google Sheet.');
+    setStatus('Tap Settings to connect your Google Sheet.');
     openSettings();
     return;
   }
