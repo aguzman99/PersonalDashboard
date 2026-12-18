@@ -105,9 +105,18 @@ dialog h2 { color: var(--text); }
 .month-day .close { background: none; border: none; color: var(--muted); font-size: 14px; padding: 4px 0 4px 10px; }
 
 /* Very narrow screens: stack them. */
-@media (max-width: 359px) {
-  .plan { grid-template-columns: 1fr; }
-  .mini { width: 100%; margin-top: 14px; }
+/* Narrower phones (smaller models, or Display Zoom): shrink both columns rather than stacking. */
+@media (max-width: 374px) {
+  .plan { gap: 0 12px; }
+  .mini { width: 152px; }
+  .mini-head span { font-size: 14px; }
+  .nav { width: 22px; }
+  .month .n { font-size: 11px; width: 18px; height: 18px; line-height: 18px; }
+  .month td button { height: 27px; }
+  .agenda-row { grid-template-columns: 24px 1fr; gap: 6px; }
+  .agenda-date .num { font-size: 17px; }
+  .agenda .items li button { font-size: 14px; }
+  .agenda .items .notes { display: none; }
 }
 
 .status { color: var(--muted); font-size: 12px; text-align: center; margin-top: 26px; }

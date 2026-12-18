@@ -89,3 +89,6 @@ If the dashboard says **"the script didn't answer"**, open the Script URL in Saf
 | "Script function not found: doGet" | Save the code, then redeploy with **New version** (as above). |
 | "Authorization is required" | Run **createAccessKey** in the editor and approve the prompt. |
 | "Page not found" | Copy the Web app URL again from **Deploy → Manage deployments**. |
+
+## Publishing changes
+GitHub Pages republishes automatically about a minute after a push to `main`. Before committing a change to `style.css`, `app.js` or `themes.js`, run `scripts/bump-version.sh`. It stamps a new version on those files' links in `index.html`, so phones load the new files instead of a cached copy.
