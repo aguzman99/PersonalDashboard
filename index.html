@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Dashboard">
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow" id="greeting">Hello</p>
+      <h1 id="today-label">Today</h1>
+    </div>
+    <button class="icon-btn" id="settings-btn" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm8.6-2.3.1-1.2-.1-1.2 2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L15.8 3h-3.9l-.4 2.6c-.7.3-1.4.7-2 1.2l-2.4-1-2 3.4 2 1.6-.1 1.2.1 1.2-2 1.6 2 3.4 2.4-1c.6.5 1.3.9 2 1.2l.4 2.6h3.9l.4-2.6c.7-.3 1.4-.7 2-1.2l2.4 1 2-3.4-2-1.6Z"/></svg>
+    </button>
+  </header>
+
+  <section class="weather" id="weather" hidden></section>
+
+  <main>
+    <section class="card today-card">
+      <div class="card-head">
+        <h2>Today</h2>
+        <span class="count" id="today-count"></span>
+      </div>
+      <ul class="items" id="today-list"></ul>
+    </section>
+
+    <section class="upcoming">
+      <div class="card-head">
+        <h2>Next 14 days</h2>
+      </div>
+      <div id="upcoming-list"></div>
+    </section>
+
+    <p class="status" id="status" role="status"></p>
+  </main>
+
+  <button class="fab" id="add-btn" aria-label="Add item">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+  </button>
+
+  <!-- Add / edit sheet -->
+  <dialog id="item-dialog" class="sheet">
+    <form id="item-form" method="dialog">
+      <h2 id="item-dialog-title">New item</h2>
+      <label>Date<input type="date" name="date" required></label>
+      <label>Item<input type="text" name="item" required autocomplete="off" placeholder="e.g. Dentist 3pm"></label>
+      <label>Notes<textarea name="notes" rows="3" placeholder="Optional"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn danger" id="delete-btn" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="save-btn">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings sheet -->
+  <dialog id="settings-dialog" class="sheet">
+    <form id="settings-form" method="dialog">
+      <h2>Settings</h2>
+      <label>Script URL<input type="text" inputmode="url" autocapitalize="off" name="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+      <label>Access key<input type="password" name="key" required autocomplete="off"></label>
+      <label>Your name (for the greeting)<input type="text" name="name" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="weather"> Show weather (uses your location)</label>
+      <p class="hint">These stay on this device only.</p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
