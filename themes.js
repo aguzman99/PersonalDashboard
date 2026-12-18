@@ -6,43 +6,43 @@
 const THEMES = {
   classic: {
     name: 'Classic',
-    light: { bg: '#f5f1e8', panel: '#fffdf8', text: '#24221f', muted: '#76716a', line: '#e2dbcc', accent: '#2f6f5e', accent2: '#b5852f', today: '#efe6d2' },
-    dark: { bg: '#181715', panel: '#211f1c', text: '#ece7dd', muted: '#9c968c', line: '#35322d', accent: '#7cc4a8', accent2: '#d9ad5c', today: '#2a2620' },
+    light: { bg: '#efe3c6', panel: '#fffbf1', text: '#231f1a', muted: '#645d52', line: '#d8c69c', accent: '#1d7a5a', accent2: '#a24a1a', today: '#e3cb8f' },
+    dark: { bg: '#16140f', panel: '#211d16', text: '#f1eadc', muted: '#a59a86', line: '#3a3326', accent: '#5fd3a4', accent2: '#f0a060', today: '#3a3018' },
   },
   christmas: {
     name: 'Christmas',
-    light: { bg: '#f6f1ea', panel: '#fffcf7', text: '#2a1f1d', muted: '#7a6c66', line: '#e6d9cf', accent: '#a5302a', accent2: '#2e5c43', today: '#f1e0d8' },
-    dark: { bg: '#121b16', panel: '#18241d', text: '#efe8e1', muted: '#9fa99f', line: '#2a3a30', accent: '#e46c62', accent2: '#7fbf95', today: '#2b1f1d' },
+    light: { bg: '#f3dad2', panel: '#fffaf5', text: '#2a1a18', muted: '#68524d', line: '#e2bfb4', accent: '#c4202a', accent2: '#16683f', today: '#f0b3a9' },
+    dark: { bg: '#0e281b', panel: '#143524', text: '#f7efe6', muted: '#a8c3b1', line: '#245039', accent: '#ff6158', accent2: '#86dca5', today: '#4b1c1c' },
   },
   winter: {
     name: 'Winter',
-    light: { bg: '#eef2f5', panel: '#fbfdfe', text: '#1d2630', muted: '#6b7784', line: '#d8e0e7', accent: '#2f5f8a', accent2: '#7b8fa6', today: '#dfe8f0' },
-    dark: { bg: '#111720', panel: '#18202b', text: '#e6edf4', muted: '#93a1b0', line: '#29333f', accent: '#8fb8e0', accent2: '#b9c7d6', today: '#1d2a3a' },
+    light: { bg: '#d8e7f5', panel: '#f8fbfe', text: '#14233a', muted: '#4b5f77', line: '#b8cfe6', accent: '#1a74c9', accent2: '#183f6e', today: '#b3d2f0' },
+    dark: { bg: '#0c1a2c', panel: '#12253c', text: '#e8f1fb', muted: '#9cb4cd', line: '#21395c', accent: '#62b6ff', accent2: '#b3d7f7', today: '#173860' },
   },
   valentine: {
     name: "Valentine's",
-    light: { bg: '#faf2f1', panel: '#fffbfa', text: '#2e1e22', muted: '#816c71', line: '#eedadb', accent: '#b03455', accent2: '#d98a8a', today: '#f6e0e2' },
-    dark: { bg: '#1b1315', panel: '#24191c', text: '#f2e6e8', muted: '#a8959a', line: '#3a2a2e', accent: '#ef8aa5', accent2: '#e7b0a8', today: '#301e23' },
+    light: { bg: '#f9d6df', panel: '#fff7f9', text: '#2c1219', muted: '#6e4b56', line: '#ecb8c7', accent: '#d81e5b', accent2: '#8a1640', today: '#f4adc1' },
+    dark: { bg: '#220e16', panel: '#2f1420', text: '#fcedf2', muted: '#c29aa8', line: '#4c2232', accent: '#ff74a0', accent2: '#ffb1c8', today: '#511a2d' },
   },
   spring: {
     name: 'Spring',
-    light: { bg: '#f3f5ec', panel: '#fdfef9', text: '#222820', muted: '#6f7768', line: '#dde3d0', accent: '#4c7a37', accent2: '#c27a9a', today: '#e5edd6' },
-    dark: { bg: '#141912', panel: '#1b2218', text: '#e8eee2', muted: '#99a48f', line: '#2c3626', accent: '#9ccb80', accent2: '#e2a5c0', today: '#22301c' },
+    light: { bg: '#dcedca', panel: '#fbfef6', text: '#1b2716', muted: '#56684d', line: '#bfd9a6', accent: '#328321', accent2: '#b33a72', today: '#bfe09c' },
+    dark: { bg: '#0e1d0c', panel: '#162b13', text: '#eef8e8', muted: '#a2c196', line: '#294625', accent: '#88e264', accent2: '#f497c3', today: '#1f4419' },
   },
   summer: {
     name: 'Summer',
-    light: { bg: '#fbf5e9', panel: '#fffdf7', text: '#2b2219', muted: '#7d7062', line: '#efe2cc', accent: '#c55a22', accent2: '#2a8a96', today: '#f9e3c6' },
-    dark: { bg: '#1a1611', panel: '#231d16', text: '#f2e9dd', muted: '#a99c8b', line: '#3a3125', accent: '#f29d62', accent2: '#6cc5cf', today: '#33261a' },
+    light: { bg: '#ffe3b8', panel: '#fffbf1', text: '#2a1c10', muted: '#705b43', line: '#eecb94', accent: '#c54d0e', accent2: '#08717f', today: '#ffc47d' },
+    dark: { bg: '#1e140a', panel: '#2b1c0f', text: '#fff1df', muted: '#c8aa88', line: '#4a331c', accent: '#ff964c', accent2: '#4ad4e2', today: '#4d2b0e' },
   },
   autumn: {
     name: 'Autumn',
-    light: { bg: '#f6efe4', panel: '#fffbf4', text: '#2a2119', muted: '#7b6e60', line: '#e8dac6', accent: '#9a4a1c', accent2: '#8a7a2a', today: '#efdcc4' },
-    dark: { bg: '#1a1510', panel: '#231c15', text: '#efe5d8', muted: '#a69886', line: '#382d22', accent: '#e39a5e', accent2: '#cdbb6a', today: '#33251a' },
+    light: { bg: '#f2d9b7', panel: '#fffaf1', text: '#2a1c12', muted: '#64503e', line: '#ddbf94', accent: '#bf4a12', accent2: '#7a5408', today: '#eab47a' },
+    dark: { bg: '#1d1209', panel: '#2a190d', text: '#f8eadb', muted: '#c4a283', line: '#48301b', accent: '#f58a40', accent2: '#e6c45a', today: '#48250c' },
   },
   halloween: {
     name: 'Halloween',
-    light: { bg: '#f3eee6', panel: '#fffbf5', text: '#221d24', muted: '#756c78', line: '#e3d9cc', accent: '#c85a12', accent2: '#5e3b7a', today: '#f0dcc2' },
-    dark: { bg: '#16121b', panel: '#1e1925', text: '#ede6ee', muted: '#a097a6', line: '#322a3c', accent: '#f28c38', accent2: '#b48ad6', today: '#2e2219' },
+    light: { bg: '#f6d9b8', panel: '#fffaf2', text: '#21172a', muted: '#605369', line: '#e4c49c', accent: '#b94b08', accent2: '#5a2489', today: '#f7b676' },
+    dark: { bg: '#150e1d', panel: '#21162c', text: '#f4ecf7', muted: '#b4a2c3', line: '#3b294d', accent: '#ff8526', accent2: '#c79bf3', today: '#41233f' },
   },
 };
 
