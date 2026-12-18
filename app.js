@@ -74,44 +74,133 @@ function itemLi(it) {
 }
 
 function render() {
-  const today = ymd(new Date());
-  const name = store.settings.name;
-  const h = new Date().getHours();
-  const part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  $('greeting').textContent = name ? `${part}, ${name}` : part;
-  $('today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const now = new Date();
+  const today = ymd(now);
+  $('dow').textContent = now.toLocaleDateString(undefined, { weekday: 'long' });
+  $('date-line').textContent = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
 
   const todays = items.filter((i) => i.date === today);
   const list = $('today-list');
   list.replaceChildren(...todays.map(itemLi));
-  if (!todays.length) list.innerHTML = '<p class="empty">Nothing scheduled today.</p>';
-  $('today-count').textContent = todays.length ? `${todays.length} item${todays.length > 1 ? 's' : ''}` : '';
+  if (!todays.length) list.innerHTML = '<p class="empty">Nothing on the calendar today.</p>';
 
+  // Coming up: date on the left, that day's events on the right.
   const up = $('upcoming-list');
   up.replaceChildren();
   const end = addDays(today, 14);
-  const byDay = new Map();
-  for (const it of items) {
-    if (it.date > today && it.date <= end) {
-      if (!byDay.has(it.date)) byDay.set(it.date, []);
-      byDay.get(it.date).push(it);
-    }
-  }
-  for (const [date, list] of byDay) {
-    const box = document.createElement('div');
-    box.className = 'day';
-    const label = document.createElement('p');
-    label.className = 'day-label';
-    label.innerHTML = `<strong></strong> · ${shortDate(date)}`;
-    label.querySelector('strong').textContent = dayLabel(date, today);
+  const byDay = groupByDay(items.filter((it) => it.date > today && it.date <= end));
+  for (const [date, dayItems] of byDay) {
+    const d = parseYmd(date);
+    const row = document.createElement('div');
+    row.className = 'agenda-row' + (d.getDay() % 6 === 0 ? ' weekend' : '');
+    const label = document.createElement('div');
+    label.className = 'agenda-date';
+    const wd = date === addDays(today, 1) ? 'Tmrw' : d.toLocaleDateString(undefined, { weekday: 'short' });
+    label.innerHTML = `<span class="num">${d.getDate()}</span><span class="wd">${wd}</span>`;
     const ul = document.createElement('ul');
     ul.className = 'items';
-    ul.append(...list.map(itemLi));
-    box.append(label, ul);
-    up.append(box);
+    ul.append(...dayItems.map(itemLi));
+    row.append(label, ul);
+    up.append(row);
   }
   if (!byDay.size) up.innerHTML = '<p class="empty">Nothing in the next two weeks.</p>';
   renderTodos(today);
+  renderMonth(today);
+}
+
+function groupByDay(list) {
+  const byDay = new Map();
+  for (const it of list) {
+    if (!byDay.has(it.date)) byDay.set(it.date, []);
+    byDay.get(it.date).push(it);
+  }
+  return byDay;
+}
+
+/* ---------- Month calendar ---------- */
+let monthCursor = ymd(new Date()).slice(0, 7); // "YYYY-MM" being shown
+let selectedDay = null;
+const monthCache = new Map(); // other months' items, fetched when you page to them
+let loadedRange = { from: '', to: '' };
+
+function monthBounds(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return { first: `${ym}-01`, last: ymd(new Date(y, m, 0)) };
+}
+
+function itemsForMonth(ym) {
+  const { first, last } = monthBounds(ym);
+  if (first >= loadedRange.from && last <= loadedRange.to) return items.filter((i) => i.date >= first && i.date <= last);
+  return monthCache.get(ym) || null;
+}
+
+async function fetchMonth(ym) {
+  if (itemsForMonth(ym) || store.settings.url === 'demo') return;
+  const { first, last } = monthBounds(ym);
+  try {
+    const data = await api('GET', { from: first, to: last });
+    monthCache.set(ym, data.items);
+    if (monthCursor === ym) renderMonth(ymd(new Date()));
+  } catch (err) {
+    setStatus(`Couldn't load that month: ${err.message}`, true);
+  }
+}
+
+function renderMonth(today) {
+  const [y, m] = monthCursor.split('-').map(Number);
+  $('month-title').textContent = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const monthItems = itemsForMonth(monthCursor) || (store.settings.url === 'demo' ? items : []);
+  const byDay = groupByDay(monthItems);
+  if (!selectedDay || selectedDay.slice(0, 7) !== monthCursor) selectedDay = monthCursor === today.slice(0, 7) ? today : `${monthCursor}-01`;
+
+  const table = $('month-table');
+  const names = [...Array(7)].map((_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
+  let html = `<thead><tr>${names.map((n) => `<th scope="col">${n}</th>`).join('')}</tr></thead><tbody>`;
+  const start = new Date(y, m - 1, 1);
+  start.setDate(1 - start.getDay()); // back up to Sunday
+  for (let w = 0; w < 6; w++) {
+    if (w > 0 && start.getMonth() !== m - 1) break;
+    html += '<tr>';
+    for (let i = 0; i < 7; i++) {
+      const date = ymd(start);
+      const cls = [start.getMonth() !== m - 1 ? 'out' : '', date === today ? 'is-today' : '', date === selectedDay ? 'is-selected' : ''].join(' ').trim();
+      const count = (byDay.get(date) || []).length;
+      const dots = count ? `<span class="dots">${'<i></i>'.repeat(Math.min(count, 3))}</span>` : '';
+      const label = start.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (count ? `, ${count} event${count > 1 ? 's' : ''}` : '');
+      html += `<td class="${cls}"><button type="button" data-date="${date}" aria-label="${label}"><span class="n">${start.getDate()}</span>${dots}</button></td>`;
+      start.setDate(start.getDate() + 1);
+    }
+    html += '</tr>';
+  }
+  table.innerHTML = html + '</tbody>';
+
+  // The selected day's events, under the grid.
+  const box = $('month-day');
+  const dayItems = byDay.get(selectedDay) || [];
+  const head = document.createElement('div');
+  head.className = 'section-head';
+  const h3 = document.createElement('h3');
+  h3.textContent = parseYmd(selectedDay).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'link';
+  add.textContent = '+ Event';
+  const day = selectedDay;
+  add.addEventListener('click', () => openItem(null, day));
+  head.append(h3, add);
+  const ul = document.createElement('ul');
+  ul.className = 'items';
+  ul.append(...dayItems.map(itemLi));
+  box.replaceChildren(head, ul);
+  if (!dayItems.length) box.insertAdjacentHTML('beforeend', '<p class="empty">Nothing planned.</p>');
+}
+
+function moveMonth(step) {
+  const [y, m] = monthCursor.split('-').map(Number);
+  monthCursor = ymd(new Date(y, m - 1 + step, 1)).slice(0, 7);
+  selectedDay = null;
+  renderMonth(ymd(new Date()));
+  fetchMonth(monthCursor);
 }
 
 function setStatus(msg, isError = false) {
@@ -130,10 +219,14 @@ async function load() {
   setStatus('Updating…');
   try {
     const today = ymd(new Date());
-    const data = await api('GET', { from: addDays(today, -1), to: addDays(today, 60) });
+    const from = today.slice(0, 8) + '01';
+    const to = addDays(today, 60);
+    const data = await api('GET', { from, to });
     items = data.items;
+    loadedRange = { from, to };
+    monthCache.clear();
     todos = data.todos || [];
-    store.cache = { items, todos, at: Date.now() };
+    store.cache = { items, todos, range: loadedRange, at: Date.now() };
     render();
     setStatus(`Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
   } catch (err) {
@@ -144,11 +237,11 @@ async function load() {
 /* ---------- Add / edit ---------- */
 let editing = null;
 
-function openItem(it) {
+function openItem(it, presetDate) {
   editing = it || null;
   const f = $('item-form');
-  $('item-dialog-title').textContent = it ? 'Edit item' : 'New item';
-  f.date.value = it ? it.date : ymd(new Date());
+  $('item-dialog-title').textContent = it ? 'Edit event' : 'New event';
+  f.date.value = it ? it.date : presetDate || ymd(new Date());
   f.item.value = it ? it.item : '';
   f.notes.value = it ? it.notes : '';
   $('delete-btn').hidden = !it;
@@ -193,7 +286,7 @@ function openSettings() {
   const s = store.settings;
   f.url.value = s.url || '';
   f.key.value = s.key || '';
-  f.name.value = s.name || '';
+  f.theme.value = s.theme || 'auto';
   f.weather.checked = !!s.weather;
   f.me.value = s.me || '';
   $('settings-dialog').showModal();
@@ -202,8 +295,9 @@ function openSettings() {
 function saveSettings(e) {
   e.preventDefault();
   const f = $('settings-form');
-  store.settings = { ...store.settings, url: f.url.value.trim(), key: f.key.value.trim(), name: f.name.value.trim(), weather: f.weather.checked, me: f.me.value };
+  store.settings = { ...store.settings, url: f.url.value.trim(), key: f.key.value.trim(), theme: f.theme.value, weather: f.weather.checked, me: f.me.value };
   $('settings-dialog').close();
+  applyTheme();
   render();
   load();
   loadWeather();
@@ -211,14 +305,11 @@ function saveSettings(e) {
 
 /* ---------- Weather (Open-Meteo, free, no account) ---------- */
 const WEATHER = {
-  0: ['☀️', 'Clear'], 1: ['🌤️', 'Mostly clear'], 2: ['⛅', 'Partly cloudy'], 3: ['☁️', 'Cloudy'],
-  45: ['🌫️', 'Fog'], 48: ['🌫️', 'Fog'], 51: ['🌦️', 'Drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌦️', 'Drizzle'],
-  61: ['🌧️', 'Rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy rain'], 66: ['🌧️', 'Freezing rain'], 67: ['🌧️', 'Freezing rain'],
-  71: ['🌨️', 'Snow'], 73: ['🌨️', 'Snow'], 75: ['❄️', 'Heavy snow'], 77: ['🌨️', 'Snow'],
-  80: ['🌦️', 'Showers'], 81: ['🌧️', 'Showers'], 82: ['⛈️', 'Heavy showers'], 85: ['🌨️', 'Snow showers'], 86: ['🌨️', 'Snow showers'],
-  95: ['⛈️', 'Thunderstorm'], 96: ['⛈️', 'Thunderstorm'], 99: ['⛈️', 'Thunderstorm'],
+  0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog',
+  51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 61: 'Rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain',
+  71: 'Snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers',
+  85: 'Snow showers', 86: 'Snow showers', 95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms',
 };
-
 function position() {
   const saved = JSON.parse(localStorage.getItem('pos') || 'null');
   if (saved && Date.now() - saved.at < 6 * 3600 * 1000) return Promise.resolve(saved);
@@ -243,11 +334,10 @@ async function loadWeather() {
       temperature_unit: fahrenheit ? 'fahrenheit' : 'celsius',
     });
     const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?${q}`)).json();
-    const [emoji, desc] = WEATHER[w.current.weather_code] || ['🌡️', ''];
+    const desc = WEATHER[w.current.weather_code] || '';
     const hi = Math.round(w.daily.temperature_2m_max[0]);
     const lo = Math.round(w.daily.temperature_2m_min[0]);
-    el.innerHTML = `<span class="emoji">${emoji}</span><span class="temp">${Math.round(w.current.temperature_2m)}°</span>
-      <span class="desc">${desc}<br>High ${hi}° · Low ${lo}°</span>`;
+    el.textContent = `${Math.round(w.current.temperature_2m)}° ${desc.toLowerCase()}, high ${hi}° low ${lo}°`;
     el.hidden = false;
   } catch {
     el.hidden = true;
@@ -285,7 +375,7 @@ function renderTodos(today) {
   const list = $('todo-list');
   const shown = visibleTodos();
   list.replaceChildren(...shown.map((t) => todoLi(t, today)));
-  if (!shown.length) list.innerHTML = '<p class="empty">Nothing to do. Nice.</p>';
+  if (!shown.length) list.innerHTML = '<p class="empty">All clear.</p>';
 }
 
 function todoLi(t, today) {
@@ -419,6 +509,16 @@ function demoApi(method, p) {
 /* ---------- Wire up ---------- */
 $('add-btn').addEventListener('click', () => openItem(null));
 $('settings-btn').addEventListener('click', openSettings);
+$('month-prev').addEventListener('click', () => moveMonth(-1));
+$('month-next').addEventListener('click', () => moveMonth(1));
+$('month-table').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-date]');
+  if (!b) return;
+  const date = b.dataset.date;
+  if (date.slice(0, 7) !== monthCursor) { monthCursor = date.slice(0, 7); fetchMonth(monthCursor); }
+  selectedDay = date;
+  renderMonth(ymd(new Date()));
+});
 $('item-form').addEventListener('submit', saveItem);
 $('delete-btn').addEventListener('click', deleteItem);
 $('settings-form').addEventListener('submit', saveSettings);
@@ -435,12 +535,12 @@ document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('cli
 
 // Show the last saved copy instantly, then refresh.
 const cached = store.cache;
-if (cached) { items = cached.items; todos = cached.todos || []; }
+if (cached) { items = cached.items; todos = cached.todos || []; loadedRange = cached.range || loadedRange; }
 render();
 load();
 loadWeather();
 
 // Refresh when coming back to the app (Home Screen apps stay open in the background).
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { render(); load(); }
+  if (document.visibilityState === 'visible') { applyTheme(); render(); load(); }
 });

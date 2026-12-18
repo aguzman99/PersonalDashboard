@@ -48,6 +48,23 @@ In this repo on GitHub, go to **Settings → Pages**. Under "Build and deploymen
 3. Tap **Share → Add to Home Screen → Add**.
 4. Open it from the Home Screen icon and set it up again there: the Home Screen app keeps its own storage, separate from Safari's. If you turned on weather, allow location when asked.
 
+## Themes
+In ⚙️ → **Theme**, **Automatic** changes colours with the season:
+
+| Dates | Theme |
+|---|---|
+| Dec 1–26 | Christmas |
+| Dec 27 – Jan 31 | Winter |
+| Feb 1–14 | Valentine's |
+| Feb 15–28 | Winter |
+| Mar–May | Spring |
+| Jun–Aug | Summer |
+| Sep 1 – Oct 14 | Autumn |
+| Oct 15–31 | Halloween |
+| Nov | Autumn |
+
+You can also pick any theme to keep it fixed. Each theme has light and dark colours, which follow your phone's setting. Themes are defined in `themes.js`.
+
 ## Later
 
 - **Updating the script:** after pasting new code, use **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. That keeps the same URL. Don't use "New deployment", which creates a new URL.

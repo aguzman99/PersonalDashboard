@@ -14,63 +14,72 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <script src="themes.js"></script>
 </head>
 <body>
-  <header class="top">
-    <div>
-      <p class="eyebrow" id="greeting">Hello</p>
-      <h1 id="today-label">Today</h1>
+  <header class="masthead">
+    <div class="date-block">
+      <p class="dow" id="dow"></p>
+      <h1 id="date-line"></h1>
+      <p class="weather" id="weather" hidden></p>
     </div>
     <button class="icon-btn" id="settings-btn" aria-label="Settings">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm8.6-2.3.1-1.2-.1-1.2 2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L15.8 3h-3.9l-.4 2.6c-.7.3-1.4.7-2 1.2l-2.4-1-2 3.4 2 1.6-.1 1.2.1 1.2-2 1.6 2 3.4 2.4-1c.6.5 1.3.9 2 1.2l.4 2.6h3.9l.4-2.6c.7-.3 1.4-.7 2-1.2l2.4 1 2-3.4-2-1.6Z"/></svg>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </header>
 
-  <section class="weather" id="weather" hidden></section>
-
   <main>
-    <section class="card today-card">
-      <div class="card-head">
+    <section class="today">
+      <div class="section-head">
         <h2>Today</h2>
-        <span class="count" id="today-count"></span>
+        <button type="button" class="link" id="add-btn">+ Event</button>
       </div>
       <ul class="items" id="today-list"></ul>
     </section>
 
-    <section class="card todo-card">
-      <div class="card-head">
+    <section>
+      <div class="section-head">
         <h2>To do</h2>
         <div class="head-actions">
           <div class="seg" id="todo-filter" hidden>
             <button type="button" data-filter="mine">Mine</button>
             <button type="button" data-filter="all">All</button>
           </div>
-          <button type="button" class="small-add" id="todo-add-btn" aria-label="Add to-do">+ Add</button>
+          <button type="button" class="link" id="todo-add-btn">+ Add</button>
         </div>
       </div>
       <ul class="todos" id="todo-list"></ul>
     </section>
 
-    <section class="upcoming">
-      <div class="card-head">
-        <h2>Next 14 days</h2>
+    <section>
+      <div class="section-head">
+        <h2>Coming up</h2>
+        <span class="aside">next two weeks</span>
       </div>
-      <div id="upcoming-list"></div>
+      <div class="agenda" id="upcoming-list"></div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2 id="month-title"></h2>
+        <div class="head-actions">
+          <button type="button" class="nav" id="month-prev" aria-label="Previous month">&lsaquo;</button>
+          <button type="button" class="nav" id="month-next" aria-label="Next month">&rsaquo;</button>
+        </div>
+      </div>
+      <table class="month" id="month-table" aria-label="Month calendar"></table>
+      <div class="month-day" id="month-day"></div>
     </section>
 
     <p class="status" id="status" role="status"></p>
   </main>
 
-  <button class="fab" id="add-btn" aria-label="Add item">
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
-  </button>
-
   <!-- Add / edit sheet -->
   <dialog id="item-dialog" class="sheet">
     <form id="item-form" method="dialog">
-      <h2 id="item-dialog-title">New item</h2>
+      <h2 id="item-dialog-title">New event</h2>
       <label>Date<input type="date" name="date" required></label>
-      <label>Item<input type="text" name="item" required autocomplete="off" placeholder="e.g. Dentist 3pm"></label>
+      <label>Event<input type="text" name="item" required autocomplete="off" placeholder="e.g. Dentist 3pm"></label>
       <label>Notes<textarea name="notes" rows="3" placeholder="Optional"></textarea></label>
       <div class="actions">
         <button type="button" class="btn danger" id="delete-btn" hidden>Delete</button>
@@ -123,7 +132,19 @@
       <h2>Settings</h2>
       <label>Script URL<input type="text" inputmode="url" autocapitalize="off" name="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
       <label>Access key<input type="password" name="key" required autocomplete="off"></label>
-      <label>Your name (for the greeting)<input type="text" name="name" autocomplete="off"></label>
+      <label>Theme
+        <select name="theme">
+          <option value="auto">Automatic (changes with the season)</option>
+          <option value="classic">Classic</option>
+          <option value="christmas">Christmas</option>
+          <option value="winter">Winter</option>
+          <option value="valentine">Valentine's</option>
+          <option value="spring">Spring</option>
+          <option value="summer">Summer</option>
+          <option value="autumn">Autumn</option>
+          <option value="halloween">Halloween</option>
+        </select>
+      </label>
       <label>I am (for the "Mine" to-do filter)
         <select name="me">
           <option value="">Not set</option>
