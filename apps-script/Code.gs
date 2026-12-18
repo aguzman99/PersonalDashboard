@@ -5,7 +5,8 @@
  * See apps-script/SETUP.md for the step-by-step guide.
  *
  * Sheet layout it expects: one tab per year ("2026", "2027", …), with a
- * header row containing Date, Day, Item, Notes (any order, any case).
+ * header row (within the top 10 rows) containing Date, Day of Week, Event/Item
+ * and Notes. Only those columns are ever shifted when adding or deleting.
  */
 
 var HEADER_ALIASES = {
@@ -60,7 +61,7 @@ function doPost(e) {
       switch (body.action) {
         case 'add': return { ok: true, item: addItem_(body, tz) };
         case 'update': return { ok: true, item: updateItem_(body, tz) };
-        case 'delete': deleteItem_(body, tz); return { ok: true };
+        case 'delete': deleteItem_(body); return { ok: true };
         default: throw new Error('Unknown action');
       }
     } finally {
@@ -78,18 +79,18 @@ function listItems_(from, to, tz) {
   for (var y = y1; y <= y2; y++) {
     var sheet = ss.getSheetByName(String(y));
     if (!sheet) continue;
-    var cols = columns_(sheet);
+    var L = layout_(sheet);
     var values = sheet.getDataRange().getValues();
-    for (var r = 1; r < values.length; r++) {
+    for (var r = L.headerRow; r < values.length; r++) { // r is 0-based, so this starts on the row after the headers
       var row = values[r];
-      var date = toDateString_(row[cols.date], tz);
-      var title = String(row[cols.item] == null ? '' : row[cols.item]).trim();
+      var date = toDateString_(row[L.cols.date], tz);
+      var title = String(row[L.cols.item] == null ? '' : row[L.cols.item]).trim();
       if (!date || !title || date < from || date > to) continue;
       items.push({
         id: sheet.getName() + ':' + (r + 1),
         date: date,
         item: title,
-        notes: cols.notes >= 0 ? String(row[cols.notes] || '') : ''
+        notes: L.cols.notes >= 0 ? String(row[L.cols.notes] || '').trim() : ''
       });
     }
   }
@@ -100,84 +101,117 @@ function listItems_(from, to, tz) {
 function addItem_(body, tz) {
   var date = validDate_(body.date);
   var title = requireText_(body.item);
-  var sheet = yearSheet_(date.slice(0, 4));
-  var cols = columns_(sheet);
+  var sheet = yearSheet_(date.slice(0, 4), tz);
+  var L = layout_(sheet);
   var values = sheet.getDataRange().getValues();
+  var last = lastDataRow_(values, L);
 
   // Insert after the last row whose date is <= the new date, keeping the tab in date order.
-  var insertAt = values.length + 1;
-  for (var r = 1; r < values.length; r++) {
-    var d = toDateString_(values[r][cols.date], tz);
-    if (d && d > date) { insertAt = r + 1; break; }
+  var insertAt = last + 1;
+  for (var r = L.headerRow + 1; r <= last; r++) {
+    var d = toDateString_(values[r - 1][L.cols.date], tz);
+    if (d && d > date) { insertAt = r; break; }
   }
-  if (insertAt <= values.length) sheet.insertRowBefore(insertAt);
-  writeRow_(sheet, insertAt, cols, date, title, body.notes);
+  if (insertAt <= last) {
+    // Shift only the calendar columns down, so anything beside them (like the weekday lookup table) stays put.
+    blockRange_(sheet, L, insertAt).insertCells(SpreadsheetApp.Dimension.ROWS);
+  } else if (insertAt > sheet.getMaxRows()) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), 50);
+  }
+  writeRow_(sheet, insertAt, L, date, title, body.notes, true, tz);
   return { id: sheet.getName() + ':' + insertAt, date: date, item: title, notes: body.notes || '' };
 }
 
 function updateItem_(body, tz) {
-  var found = findRow_(body, tz);
+  var found = findRow_(body);
   var date = validDate_(body.date);
   var title = requireText_(body.item);
   if (date.slice(0, 4) !== found.sheet.getName()) {
-    // Moved to a different year: delete here, add in the right tab.
-    found.sheet.deleteRow(found.row);
+    // Moved to a different year: remove it here, add it in that year's tab.
+    blockRange_(found.sheet, found.L, found.row).deleteCells(SpreadsheetApp.Dimension.ROWS);
     return addItem_(body, tz);
   }
-  writeRow_(found.sheet, found.row, found.cols, date, title, body.notes);
+  writeRow_(found.sheet, found.row, found.L, date, title, body.notes, false, tz);
   return { id: body.id, date: date, item: title, notes: body.notes || '' };
 }
 
-function deleteItem_(body, tz) {
-  var found = findRow_(body, tz);
-  found.sheet.deleteRow(found.row);
+function deleteItem_(body) {
+  var found = findRow_(body);
+  blockRange_(found.sheet, found.L, found.row).deleteCells(SpreadsheetApp.Dimension.ROWS);
 }
 
 /** Finds the row for an id, and double-checks it still holds the expected item. */
-function findRow_(body, tz) {
+function findRow_(body) {
   var parts = String(body.id || '').split(':');
   var sheet = SpreadsheetApp.getActive().getSheetByName(parts[0]);
+  if (!sheet) throw new Error('Item not found');
+  var L = layout_(sheet);
   var row = Number(parts[1]);
-  if (!sheet || !(row > 1)) throw new Error('Item not found');
-  var cols = columns_(sheet);
-  var values = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var currentTitle = String(values[cols.item] || '').trim();
-  if (body.original && currentTitle !== String(body.original).trim()) {
+  if (!(row > L.headerRow) || row > sheet.getMaxRows()) throw new Error('Item not found');
+  var current = String(sheet.getRange(row, L.cols.item + 1).getValue() || '').trim();
+  if (current !== String(body.original || '').trim()) {
     throw new Error('This item changed in the sheet. Refresh and try again.');
   }
-  return { sheet: sheet, row: row, cols: cols };
+  return { sheet: sheet, row: row, L: L };
 }
 
-function writeRow_(sheet, row, cols, date, title, notes) {
-  var tz = SpreadsheetApp.getActive().getSpreadsheetTimeZone();
+function writeRow_(sheet, row, L, date, title, notes, isNew, tz) {
   var d = Utilities.parseDate(date, tz, 'yyyy-MM-dd'); // midnight in the sheet's time zone
-  sheet.getRange(row, cols.date + 1).setValue(d);
-  if (cols.day >= 0) {
-    var dayCell = sheet.getRange(row, cols.day + 1);
-    if (!dayCell.getFormula()) dayCell.setValue(Utilities.formatDate(d, tz, 'EEEE'));
+  sheet.getRange(row, L.cols.date + 1).setValue(d);
+  if (L.cols.day >= 0) {
+    var dayCell = sheet.getRange(row, L.cols.day + 1);
+    if (isNew || !dayCell.getFormula()) {
+      // Reuse the weekday formula from a neighbouring row if there is one; otherwise write the name.
+      var formula = '';
+      [row + 1, row - 1].forEach(function (r) {
+        if (!formula && r > L.headerRow && r <= sheet.getMaxRows()) {
+          formula = sheet.getRange(r, L.cols.day + 1).getFormulaR1C1();
+        }
+      });
+      if (formula) dayCell.setFormulaR1C1(formula);
+      else dayCell.setValue(Utilities.formatDate(d, tz, 'EEEE'));
+    }
   }
-  sheet.getRange(row, cols.item + 1).setValue(title);
-  if (cols.notes >= 0) sheet.getRange(row, cols.notes + 1).setValue(notes || '');
+  sheet.getRange(row, L.cols.item + 1).setValue(title);
+  if (L.cols.notes >= 0) sheet.getRange(row, L.cols.notes + 1).setValue(notes || '');
 }
 
 /* ---------- Helpers ---------- */
 
-function yearSheet_(year) {
+/** The year's tab, created from the latest year tab's layout if it doesn't exist yet. */
+function yearSheet_(year, tz) {
   var ss = SpreadsheetApp.getActive();
   var sheet = ss.getSheetByName(year);
-  if (!sheet) {
+  if (sheet) return sheet;
+  var years = ss.getSheets().map(function (s) { return s.getName(); })
+    .filter(function (n) { return /^\d{4}$/.test(n); }).sort();
+  if (!years.length) {
     sheet = ss.insertSheet(year);
     sheet.getRange(1, 1, 1, 4).setValues([['Date', 'Day of Week', 'Item', 'Notes']]).setFontWeight('bold');
-    sheet.setFrozenRows(1);
+    return sheet;
+  }
+  var template = ss.getSheetByName(years[years.length - 1]);
+  sheet = template.copyTo(ss).setName(year);
+  var L = layout_(sheet);
+  var last = lastDataRow_(sheet.getDataRange().getValues(), L);
+  if (last > L.headerRow) {
+    sheet.getRange(L.headerRow + 1, L.firstCol + 1, last - L.headerRow, L.width).clearContent();
   }
   return sheet;
 }
 
-/** Works out which column is which from the header row. Falls back to A–D. */
-function columns_(sheet) {
-  var lastCol = Math.max(sheet.getLastColumn(), 1);
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0]
-    .map(function (h) { return String(h).trim().toLowerCase(); });
+/**
+ * Works out where the headers are (the first of the top 10 rows with a "Date" cell)
+ * and which column is which.
+ */
+function layout_(sheet) {
+  var top = sheet.getRange(1, 1, Math.min(10, sheet.getMaxRows()), Math.max(sheet.getLastColumn(), 1)).getValues();
+  var headerRow = 1, headers = top[0];
+  for (var r = 0; r < top.length; r++) {
+    var norm = top[r].map(function (h) { return String(h).trim().toLowerCase(); });
+    if (norm.indexOf('date') >= 0) { headerRow = r + 1; headers = norm; break; }
+  }
+  headers = headers.map(function (h) { return String(h).trim().toLowerCase(); });
   var cols = {};
   Object.keys(HEADER_ALIASES).forEach(function (k) {
     cols[k] = -1;
@@ -186,10 +220,24 @@ function columns_(sheet) {
     }
   });
   if (cols.date < 0) cols.date = 0;
-  if (cols.item < 0) cols.item = 2;
-  if (cols.day < 0 && headers[1] !== undefined && cols.item !== 1) cols.day = 1;
-  if (cols.notes < 0 && lastCol > 3) cols.notes = 3;
-  return cols;
+  if (cols.item < 0) throw new Error('Could not find an "Event" or "Item" column in tab ' + sheet.getName());
+  var used = [cols.date, cols.day, cols.item, cols.notes].filter(function (c) { return c >= 0; });
+  var firstCol = Math.min.apply(null, used), lastCol = Math.max.apply(null, used);
+  return { headerRow: headerRow, cols: cols, firstCol: firstCol, width: lastCol - firstCol + 1 };
+}
+
+/** The calendar columns of one row (e.g. B:E), and nothing beside them. */
+function blockRange_(sheet, L, row) {
+  return sheet.getRange(row, L.firstCol + 1, 1, L.width);
+}
+
+/** Last row (1-based) with a date or an item in it. */
+function lastDataRow_(values, L) {
+  for (var r = values.length - 1; r >= L.headerRow; r--) {
+    var v = values[r];
+    if (String(v[L.cols.date] || '').trim() || String(v[L.cols.item] || '').trim()) return r + 1;
+  }
+  return L.headerRow;
 }
 
 /** Turns a cell value (real date or text) into "yyyy-MM-dd", or '' if it isn't a date. */

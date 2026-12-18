@@ -11,7 +11,11 @@ To try the page without a sheet, open it, tap the gear and enter `demo` as the S
 ## Setup
 
 ### 1. Your sheet
-Use one tab per year, named `2026`, `2027` and so on. Row 1 holds the headers **Date**, **Day of Week**, **Item**, **Notes**. The script finds the columns by name, so their order doesn't matter. When you add an item for a year that has no tab yet, the script creates the tab.
+Use one tab per year, named `2026`, `2027` and so on. Within the top 10 rows there's a header row with **Date**, **Day of Week**, **Event** (or **Item**) and **Notes**. The columns can be anywhere and in any order.
+
+- When you add or delete an item, only those columns shift up or down. Anything beside them, such as the weekday lookup table in H:I, stays put.
+- New rows copy the Day of Week formula from the row next to them.
+- When you add an item for a year with no tab, the script copies the latest year tab, keeping its layout, and clears that copy's events.
 
 ### 2. Add the script to your sheet
 1. Open the sheet → **Extensions → Apps Script**.
